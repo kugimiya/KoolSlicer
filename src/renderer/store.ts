@@ -6,6 +6,7 @@ import {
   type BedLayout,
   type LaserSettings,
   type SvgElementMode,
+  type SvgElementNode,
   type SvgElementRules
 } from '@shared/types'
 import type { PcbLayerSide } from '@shared/layers'
@@ -64,6 +65,7 @@ type AppState = {
   setPreviewShowBottom: (v: boolean) => void
   setSvgPanelTab: (tab: PcbLayerSide) => void
   setSvgElementMode: (side: PcbLayerSide, elementId: string, mode: SvgElementMode | 'skip') => void
+  setAllSvgElementModes: (side: PcbLayerSide, mode: SvgElementMode | 'skip') => void
   setSvgElementLayer: (side: PcbLayerSide, elementId: string, layer: number) => void
   setSvgElementSubtractInvert: (side: PcbLayerSide, elementId: string, invert: boolean) => void
   loadLayerSvg: (side: PcbLayerSide, name: string, text: string) => Promise<void>
@@ -91,6 +93,13 @@ function decBusy(set: (fn: (s: AppState) => Partial<AppState>) => void): void {
 
 function layerKey(side: PcbLayerSide): 'topLayer' | 'bottomLayer' {
   return side === 'top' ? 'topLayer' : 'bottomLayer'
+}
+
+function collectShapeIds(node: SvgElementNode): string[] {
+  const ids: string[] = []
+  if (node.shape) ids.push(node.id)
+  for (const child of node.children) ids.push(...collectShapeIds(child))
+  return ids
 }
 
 function getLayer(state: AppState, side: PcbLayerSide): PcbLayerJob {
@@ -188,6 +197,31 @@ export const useAppStore = create<AppState>((set, get) => ({
           mode,
           layer: l,
           subtractInvert: mode === 'subtract' ? prev?.subtractInvert : undefined
+        }
+      }
+      return { [key]: { ...layer, svgElementRules: next } } as Partial<AppState>
+    })
+    scheduleGeometryRebuild()
+  },
+
+  setAllSvgElementModes: (side, mode) => {
+    set((s) => {
+      const key = layerKey(side)
+      const layer = s[key]
+      const tree = layer.svgElementTree
+      if (!tree) return s
+      const shapeIds = collectShapeIds(tree)
+      if (shapeIds.length === 0) return s
+      const next = { ...layer.svgElementRules }
+      for (const elementId of shapeIds) {
+        const prev = next[elementId]
+        if (mode === 'skip') delete next[elementId]
+        else {
+          next[elementId] = {
+            mode,
+            layer: prev?.layer ?? 1,
+            subtractInvert: mode === 'subtract' ? prev?.subtractInvert : undefined
+          }
         }
       }
       return { [key]: { ...layer, svgElementRules: next } } as Partial<AppState>

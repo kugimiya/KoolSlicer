@@ -569,11 +569,19 @@ button {
 }
 
 .svg-tree-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
   margin: 0;
   padding: 4px 8px 6px;
   border-bottom: 1px solid rgba(255, 255, 255, 0.08);
   color: var(--muted);
   font-size: 11px;
+}
+
+.svg-tree-actions--all {
+  margin-left: 0;
 }
 
 .svg-tree-row {

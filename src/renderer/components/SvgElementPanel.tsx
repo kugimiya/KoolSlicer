@@ -11,10 +11,19 @@ type Props = {
   embedded?: boolean
 }
 
-function countShapes(node: SvgElementNode): number {
-  let n = node.shape ? 1 : 0
-  for (const c of node.children) n += countShapes(c)
-  return n
+function collectShapeIds(node: SvgElementNode): string[] {
+  const ids: string[] = []
+  if (node.shape) ids.push(node.id)
+  for (const c of node.children) ids.push(...collectShapeIds(c))
+  return ids
+}
+
+function allShapesHaveMode(
+  shapeIds: string[],
+  rules: SvgElementRules,
+  mode: SvgElementMode
+): boolean {
+  return shapeIds.length > 0 && shapeIds.every((id) => rules[id]?.mode === mode)
 }
 
 function ModeToggle({
@@ -152,7 +161,8 @@ function LayerTree({
   tree: SvgElementNode | null
   rules: SvgElementRules
 }): JSX.Element {
-  const { setSvgElementMode, setSvgElementLayer, setSvgElementSubtractInvert } = useAppStore()
+  const { setSvgElementMode, setAllSvgElementModes, setSvgElementLayer, setSvgElementSubtractInvert } =
+    useAppStore()
   const onMode = useCallback(
     (id: string, mode: SvgElementMode | 'skip') => setSvgElementMode(side, id, mode),
     [side, setSvgElementMode]
@@ -165,6 +175,15 @@ function LayerTree({
     (id: string, invert: boolean) => setSvgElementSubtractInvert(side, id, invert),
     [side, setSvgElementSubtractInvert]
   )
+  const onAllMode = useCallback(
+    (mode: SvgElementMode) => {
+      if (!tree) return
+      const ids = collectShapeIds(tree)
+      const nextMode = allShapesHaveMode(ids, rules, mode) ? 'skip' : mode
+      setAllSvgElementModes(side, nextMode)
+    },
+    [side, tree, rules, setAllSvgElementModes]
+  )
 
   if (!tree) {
     return (
@@ -176,10 +195,43 @@ function LayerTree({
     )
   }
 
-  const shapeCount = countShapes(tree)
+  const shapeIds = collectShapeIds(tree)
+  const shapeCount = shapeIds.length
+  const allIsolation = allShapesHaveMode(shapeIds, rules, 'isolation')
+  const allFill = allShapesHaveMode(shapeIds, rules, 'fill')
+  const allSubtract = allShapesHaveMode(shapeIds, rules, 'subtract')
+
   return (
     <div className="svg-tree-scroll">
-      <div className="svg-tree-meta">SVG-дерево (фигур: {shapeCount})</div>
+      <div className="svg-tree-meta">
+        <span>SVG-дерево (фигур: {shapeCount})</span>
+        <span className="svg-tree-actions svg-tree-actions--all" title="Применить ко всем фигурам">
+          <ModeToggle
+            active={allIsolation}
+            title="Изоляция — ко всем фигурам"
+            onClick={() => onAllMode('isolation')}
+            disabled={shapeCount === 0}
+          >
+            ○
+          </ModeToggle>
+          <ModeToggle
+            active={allFill}
+            title="Заливка — ко всем фигурам"
+            onClick={() => onAllMode('fill')}
+            disabled={shapeCount === 0}
+          >
+            ▣
+          </ModeToggle>
+          <ModeToggle
+            active={allSubtract}
+            title="Вырез — ко всем фигурам"
+            onClick={() => onAllMode('subtract')}
+            disabled={shapeCount === 0}
+          >
+            −
+          </ModeToggle>
+        </span>
+      </div>
       {tree.children.map((c) => (
         <TreeRow
           key={c.id}

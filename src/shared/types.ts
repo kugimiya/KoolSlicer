@@ -264,7 +264,7 @@ export const DEFAULT_LASER_SETTINGS: LaserSettings = {
 
   cutFeed: 500,
 
-  power: 800,
+  power: 1000,
 
   maxS: 1000,
 
@@ -284,7 +284,7 @@ export const DEFAULT_LASER_SETTINGS: LaserSettings = {
 
 export const DEFAULT_BED_LAYOUT: BedLayout = {
 
-  workArea: { widthMm: 300, heightMm: 200 },
+  workArea: { widthMm: 390, heightMm: 410 },
 
   blank: { widthMm: 100, heightMm: 100, offsetX: 10, offsetY: 10 },
 
